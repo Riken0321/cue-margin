@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="../icons/32.png">
+  <link rel="stylesheet" href="../lib/theme.css">
+  <link rel="stylesheet" href="prefs.css">
+  <title>句标设置</title>
+</head>
+<body>
+  <main>
+    <header class="brand"><img src="../icons/48.png" width="28" height="28" alt=""><span>句标</span><span lang="en">CueMargin</span></header>
+    <div class="introduction">
+      <div>
+        <h1>句标设置</h1>
+        <p>在 YouTube 播放页点击「双语字幕」，让译文跟着播放进度出现。</p>
+      </div>
+      <img src="../icons/dialogue.webp" width="480" height="320" alt="">
+    </div>
+    <form id="preferences">
+      <section class="setting theme-setting">
+        <h2 id="theme-label">主题</h2>
+        <div>
+          <fieldset id="theme-picker" class="theme-picker" aria-labelledby="theme-label" disabled></fieldset>
+          <p id="theme-result" role="status"></p>
+        </div>
+      </section>
+      <section class="setting">
+        <div><h2>原字幕</h2><p>Supadata 读取视频已有的字幕。当前 Key 的月额度用尽时，按保存顺序切换。</p></div>
+        <fieldset id="caption-key-settings" disabled>
+          <legend>Supadata API Key</legend>
+          <div id="caption-keys"></div>
+          <div class="key-actions">
+            <button type="button" id="add-caption-key">添加 Key</button>
+            <a href="https://dash.supadata.ai/" target="_blank" rel="noopener noreferrer">获取密钥 ↗</a>
+          </div>
+        </fieldset>
+      </section>
+      <section class="setting">
+        <div><h2>翻译与复习</h2><p>DeepSeek 翻译字幕，也能按需解释句子或识别笔记画面中的词汇。</p></div>
+        <div>
+          <label for="ai-key">DeepSeek API Key</label>
+          <input id="ai-key" type="password" autocomplete="off" spellcheck="false">
+          <a href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener noreferrer">获取密钥 ↗</a>
+        </div>
+      </section>
+      <section class="setting">
+        <div><h2>译文缓冲</h2><p>播放倍速或翻译响应变慢时，句标会适当提前准备。</p></div>
+        <div>
+          <label for="lead">预翻译前方多少秒</label>
+          <div class="duration"><input id="lead" type="number" min="15" max="90" step="1" value="30" required><span>秒</span></div>
+        </div>
+      </section>
+      <div class="bottom">
+        <p>密钥保存在这个浏览器中，仅发给对应服务。识别画面词汇时才会将该截图发给 DeepSeek。</p>
+        <button type="submit">保存设置</button>
+      </div>
+      <p id="result" role="status"></p>
+    </form>
+  </main>
+  <template id="caption-key-row">
+    <div class="caption-key-row">
+      <input type="password" autocomplete="off" spellcheck="false">
+      <button type="button">移除</button>
+    </div>
+  </template>
+  <script type="module" src="prefs.js"></script>
+</body>
+</html>

@@ -1,0 +1,31 @@
+{
+  "manifest_version": 3,
+  "name": "句标 · CueMargin",
+  "version": "0.1.6",
+  "description": "在 YouTube 播放器显示跟随进度的双语字幕，并收藏需要回看的画面。",
+  "minimum_chrome_version": "116",
+  "permissions": ["storage"],
+  "host_permissions": ["https://api.supadata.ai/*", "https://api.deepseek.com/*"],
+  "background": { "service_worker": "engine/worker.js", "type": "module" },
+  "action": {
+    "default_title": "句标设置",
+    "default_icon": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" }
+  },
+  "icons": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" },
+  "options_ui": { "page": "preferences/index.html", "open_in_tab": true },
+  "content_scripts": [{
+    "matches": ["https://www.youtube.com/*"],
+    "js": ["watch/youtube-captions.js"],
+    "world": "MAIN",
+    "run_at": "document_start"
+  }, {
+    "matches": ["https://www.youtube.com/*"],
+    "js": ["bootstrap.js"],
+    "css": ["watch/player.css"],
+    "run_at": "document_idle"
+  }],
+  "web_accessible_resources": [{
+    "resources": ["watch/*.js", "watch/workspace.css", "lib/*.js", "lib/theme.css"],
+    "matches": ["https://www.youtube.com/*"]
+  }]
+}

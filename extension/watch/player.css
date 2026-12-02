@@ -1,0 +1,14 @@
+cue-margin-desk[hidden] { display: none !important; }
+.cue-margin-anchor { position: relative !important; }
+cue-margin-player {
+  position: absolute !important;
+  inset: 0 !important;
+  z-index: 56 !important;
+  display: block !important;
+  pointer-events: none !important;
+}
+.ytp-autohide > cue-margin-player {
+  --cue-margin-player-clearance: clamp(8px, 1.7%, 16px);
+  --cue-margin-caption-slide: 160ms;
+}
+.cue-margin-present .ytp-caption-window-container { visibility: hidden !important; }
