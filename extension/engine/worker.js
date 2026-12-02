@@ -216,6 +216,9 @@ async function act(message, sender) {
     case "clips.delete":
       await store.deleteClip(String(message.id));
       return null;
+    case "clips.clear":
+      await store.clearClips(message.all === true ? null : video);
+      return null;
     case "clips.words":
       return recognize(String(message.id));
     case "review.explain":
