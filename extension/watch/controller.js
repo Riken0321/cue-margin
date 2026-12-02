@@ -82,6 +82,10 @@ class Workspace {
       filter: (all) => { this.allClips = all; void this.refreshClips(this.session); },
       edit: (id, memo) => this.changeClip("clips.edit", { id, memo }),
       remove: (id) => this.changeClip("clips.delete", { id }),
+      clearClips: (all, video) => {
+        if (video !== this.session?.video || video !== watchId(location.href)) return false;
+        return this.changeClip("clips.clear", { all }, all ? "已清空全部回看片段" : "已清空当前视频的回看片段");
+      },
       words: (id) => this.changeClip("clips.words", { id }),
       review: (kind) => this.review(kind),
       exportClips: () => this.exportClips(),
@@ -129,6 +133,8 @@ class Workspace {
       this.title = "";
       this.reviewRead += 1;
       this.desk.closeResult();
+      this.desk.captureNotice.hide();
+      this.screen.captureNotice.hide();
       this.desk.setMode("original");
       this.desk.setTrack(null);
       this.desk.setBuffer("");
@@ -482,12 +488,19 @@ class Workspace {
     if (!this.open && !this.player?.contains(target) && !this.desk.ownsFocus(target)) return;
     event.preventDefault();
     event.stopPropagation();
-    void this.capture(key === "b" ? "question" : "moment");
+    if (!this.desk.isConfirming()) void this.capture(key === "b" ? "question" : "moment");
   }
 
   notify(text) {
     if (this.open) this.desk.message(text);
     else this.screen.message(text);
+  }
+
+  confirmCapture(clip) {
+    const inFullscreen = document.fullscreenElement?.contains(this.player);
+    const [active, inactive] = inFullscreen ? [this.screen, this.desk] : [this.desk, this.screen];
+    inactive.captureNotice.hide();
+    active.captureNotice.show(clip);
   }
 
   async withFeedback(action) {
@@ -510,7 +523,7 @@ class Workspace {
     await this.withFeedback(async () => {
       const clip = await send("clips.add", { video: session.video, language: session.language, at, kind, image, title: this.title });
       if (this.session !== session) return;
-      this.notify(clip.image ? (kind === "question" ? "疑问已保存" : "片段已保存") : "已保存播放时间。当前画面无法截取。");
+      this.confirmCapture(clip);
       if (this.open) await this.refreshClips(session);
     });
     session.saving = false;
@@ -527,12 +540,14 @@ class Workspace {
     });
   }
 
-  async changeClip(action, fields) {
+  async changeClip(action, fields, confirmation) {
     const session = this.session;
     if (!session) return false;
     return this.withFeedback(async () => {
       await send(action, { video: session.video, ...fields });
-      if (this.session === session) await this.refreshClips(session);
+      if (this.session !== session) return;
+      if (confirmation) this.notify(confirmation);
+      await this.refreshClips(session);
     });
   }
 

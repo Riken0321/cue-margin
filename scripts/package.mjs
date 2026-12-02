@@ -21,7 +21,6 @@ async function collect(folder = "") {
 }
 
 const files = await collect();
-files.push(["README.md", await readFile(join(root, "README.md"))]);
 const manifest = JSON.parse(files.find(([name]) => name === "manifest.json")[1].toString());
 const output = "cuemargin-" + manifest.version + ".zip";
 const bytes = Buffer.concat(archiveParts(files));

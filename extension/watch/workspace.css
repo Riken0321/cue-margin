@@ -181,7 +181,8 @@ h2 { font: 700 21px/1.22 var(--hand); margin: 0; }
 .reader-tools, .clip-tools { padding: 0 15px 8px; }
 .reader-tools input { flex: 1; max-width: 260px; }
 .reader-tools button, .clip-tools button { font-size: 12px; }
-.clip-tools button:last-child { margin-left: auto; }
+.clip-tools [data-act="export"] { margin-left: auto; }
+.clip-tools [data-act="clear-clips"] { color: var(--muted); }
 .clip-count { color: var(--muted); font: 12px var(--mono); margin-left: 4px; }
 .track-state {
   display: flex;
@@ -296,6 +297,54 @@ h2 { font: 700 21px/1.22 var(--hand); margin: 0; }
   max-width: min(360px, 92%);
   box-shadow: 2px 2px 0 var(--offset);
 }
+.capture-notice {
+  position: fixed;
+  z-index: 2;
+  inset: clamp(62px, 12dvh, 110px) 12px auto;
+  display: grid;
+  justify-items: center;
+  pointer-events: none;
+}
+:host(cue-margin-player) .capture-notice {
+  position: absolute;
+  inset-block-start: clamp(30px, 12%, 108px);
+}
+.capture-card {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-inline-size: min(210px, 100%);
+  padding: 12px 19px 12px 15px;
+  color: var(--marker-ink);
+  background: var(--marker);
+  border: 2px solid var(--edge);
+  border-radius: 9px 13px 10px 14px;
+  box-shadow: 3px 4px 0 var(--offset), 0 9px 25px #0e0b1466;
+  animation: capture-appear 180ms ease-out both;
+}
+.capture-check {
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: 36px;
+  block-size: 36px;
+  border-radius: 48% 46% 49% 44%;
+  background: var(--marker-ink);
+}
+.capture-check::after {
+  content: "";
+  inline-size: 16px;
+  block-size: 9px;
+  border: solid var(--marker);
+  border-width: 0 0 3px 3px;
+  transform: translateY(-2px) rotate(-46deg);
+}
+.capture-title { display: block; font-size: clamp(20px, 1.8vw, 27px); font-weight: 800; line-height: 1.2; }
+.capture-detail { margin-top: 3px; font-size: 13px; }
+@keyframes capture-appear {
+  from { opacity: 0; transform: translateY(-7px); }
+  to { opacity: 1; transform: translateY(0); }
+}
 dialog {
   max-width: min(620px, 94vw);
   width: 100%;
@@ -312,6 +361,25 @@ dialog {
 dialog::backdrop { background: #12111999; }
 .dialog-head { display: flex; justify-content: space-between; align-items: center; padding: 13px 16px; border-bottom: 1px solid var(--rule); }
 .dialog-content { padding: 16px; }
+.confirm-dialog { max-width: min(432px, calc(100vw - 28px)); }
+.confirm-dialog .dialog-head {
+  padding: 17px 20px 12px;
+  border-bottom-style: dashed;
+  background: var(--recess);
+}
+.confirm-dialog .dialog-head button { display: none; }
+.confirm-dialog .dialog-content { padding: 14px 20px 18px; }
+.confirm-description { color: var(--muted); line-height: 1.6; }
+.confirm-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 9px; margin-top: 20px; }
+.confirm-actions button { padding: 6px 14px; min-height: 36px; }
+.confirm-actions .confirm-delete {
+  background: #96373d;
+  color: #fff9f5;
+  border-color: var(--edge);
+  box-shadow: 1px 2px 0 var(--offset);
+  font-weight: 700;
+}
+.confirm-actions .confirm-delete:hover:not(:disabled) { background: #7d2d34; border-color: var(--edge); }
 .large-frame { display: block; width: 100%; border-radius: 5px; }
 .answer { white-space: pre-wrap; line-height: 1.65; }
 .clip-edit textarea { min-height: 8em; margin-bottom: 10px; resize: vertical; }
@@ -369,6 +437,7 @@ dialog::backdrop { background: #12111999; }
 .screen-text .screen-translation { color: var(--caption-translation); }
 @media (prefers-reduced-motion: reduce) {
   .screen-text { transition: none; }
+  .capture-card { animation: none; }
 }
 @media (max-width: 700px) {
   :host(cue-margin-desk) { inset: auto 8px 8px; }

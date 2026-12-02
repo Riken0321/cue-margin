@@ -1,4 +1,4 @@
-import { clock, watchLink } from "../lib/timeline.js";
+import { clock, watchId, watchLink } from "../lib/timeline.js";
 import { mountThemePicker } from "../lib/theme.js";
 
 const layout = `
@@ -44,6 +44,7 @@ const layout = `
           <button class="primary" data-act="pin" title="N"><span aria-hidden="true">＋</span> 记片段</button>
           <button data-act="question" title="B">记疑问</button>
           <button data-act="export" title="导出 Markdown 和截图">导出</button>
+          <button type="button" data-act="clear-clips" title="清空当前列表" disabled>清空</button>
         </div>
         <div class="clip-list"></div>
       </section>
@@ -69,11 +70,46 @@ function element(tag, className, text) {
   return node;
 }
 
+function mountCaptureNotice(shadow) {
+  const status = element("div", "capture-notice");
+  status.setAttribute("role", "status");
+  const card = element("div", "capture-card");
+  const icon = element("span", "capture-check");
+  icon.setAttribute("aria-hidden", "true");
+  const copy = element("div");
+  const title = element("strong", "capture-title");
+  const detail = element("p", "capture-detail");
+  copy.append(title, detail);
+  card.append(icon, copy);
+  card.hidden = true;
+  status.append(card);
+  shadow.append(status);
+  let timer;
+
+  function hide() {
+    clearTimeout(timer);
+    card.hidden = true;
+  }
+
+  return {
+    show(clip) {
+      clearTimeout(timer);
+      title.textContent = clip.kind === "question" ? "疑问已保存" : "片段已保存";
+      detail.textContent = clip.image ? "" : "已记录播放位置";
+      detail.hidden = Boolean(clip.image);
+      card.hidden = false;
+      timer = setTimeout(hide, 4000);
+    },
+    hide
+  };
+}
+
 export function mountDesk(sheet, actions) {
   const host = document.createElement("cue-margin-desk");
   const shadow = host.attachShadow({ mode: "open" });
   shadow.adoptedStyleSheets = [sheet];
   shadow.innerHTML = layout;
+  const captureNotice = mountCaptureNotice(shadow);
   document.documentElement.append(host);
   const find = (query) => shadow.querySelector(query);
   const studio = find(".studio");
@@ -90,6 +126,7 @@ export function mountDesk(sheet, actions) {
   const hint = find(".track-hint");
   const trackState = find(".track-state");
   const clipFilter = find(".clip-filter");
+  const clearClips = find('[data-act="clear-clips"]');
   const title = find(".video-title");
   const play = find(".play");
   const elapsedLabel = find(".elapsed");
@@ -106,6 +143,12 @@ export function mountDesk(sheet, actions) {
   let selected = null;
   let track = null;
   let toastTimer;
+  let hasClips = false;
+  let clearingClips = false;
+
+  function updateClearButton() {
+    clearClips.disabled = clearingClips || !hasClips;
+  }
 
   function buildCue(cue) {
     const row = element("article", "cue");
@@ -145,10 +188,35 @@ export function mountDesk(sheet, actions) {
     timeline.hidden = false;
   }
 
-  function openDialog(name, body) {
+  function openDialog(name, body, descriptionId = "") {
     dialogTitle.textContent = name;
     dialogContent.replaceChildren(body);
+    dialog.classList.toggle("confirm-dialog", Boolean(descriptionId));
+    if (descriptionId) dialog.setAttribute("aria-describedby", descriptionId);
+    else dialog.removeAttribute("aria-describedby");
     if (!dialog.open) dialog.showModal();
+  }
+
+  function confirmDeletion(name, detail, label, action) {
+    const body = element("div");
+    const description = element("p", "confirm-description", detail);
+    description.id = "confirm-description";
+    const buttons = element("div", "confirm-actions");
+    const cancel = element("button", "confirm-cancel", "取消");
+    const confirm = element("button", "confirm-delete", label);
+    cancel.type = "button";
+    confirm.type = "button";
+    cancel.autofocus = true;
+    cancel.addEventListener("click", () => dialog.close());
+    confirm.addEventListener("click", (event) => {
+      if (!event.isTrusted) return;
+      dialog.close();
+      void action();
+    });
+    buttons.append(cancel, confirm);
+    body.append(description, buttons);
+    openDialog(name, body, description.id);
+    cancel.focus();
   }
 
   function buildClip(clip, current) {
@@ -231,7 +299,7 @@ export function mountDesk(sheet, actions) {
     }
     const remove = element("button", "", "删除");
     remove.addEventListener("click", () => {
-      if (window.confirm("删除这个回看片段？")) void actions.remove(clip.id);
+      confirmDeletion("删除这个回看片段？", "对应的截图和笔记也会一起删除。", "删除片段", () => actions.remove(clip.id));
     });
     controls.append(remove);
     article.append(information, body);
@@ -262,13 +330,33 @@ export function mountDesk(sheet, actions) {
   find('[data-act="pin"]').addEventListener("click", () => actions.capture("moment"));
   find('[data-act="question"]').addEventListener("click", () => actions.capture("question"));
   find('[data-act="export"]').addEventListener("click", actions.exportClips);
+  clearClips.addEventListener("click", () => {
+    const all = clipFilter.value === "all";
+    const video = watchId(location.href);
+    const heading = all ? "清空全部回看片段？" : "清空当前视频的回看片段？";
+    const detail = all ? "所有视频的片段、截图和笔记都会删除。" : "对应的截图和笔记也会一起删除。";
+    confirmDeletion(heading, detail, all ? "清空全部" : "清空当前视频", async () => {
+      clearingClips = true;
+      updateClearButton();
+      try {
+        await actions.clearClips(all, video);
+      } finally {
+        clearingClips = false;
+        updateClearButton();
+      }
+    });
+  });
   find('[data-act="subtitles"]').addEventListener("click", actions.exportSubtitles);
   find('[data-act="explain"]').addEventListener("click", () => actions.review("explain"));
   find('[data-act="outline"]').addEventListener("click", () => actions.review("outline"));
   find('[data-act="dialog-close"]').addEventListener("click", () => dialog.close());
   search.addEventListener("input", renderCues);
   modeSelect.addEventListener("change", () => actions.mode(modeSelect.value));
-  clipFilter.addEventListener("change", () => actions.filter(clipFilter.value === "all"));
+  clipFilter.addEventListener("change", () => {
+    hasClips = false;
+    updateClearButton();
+    actions.filter(clipFilter.value === "all");
+  });
   follow.addEventListener("click", () => actions.follow(follow.getAttribute("aria-pressed") !== "true"));
   timeline.addEventListener("wheel", () => actions.follow(false), { passive: true });
   play.addEventListener("click", actions.play);
@@ -276,6 +364,7 @@ export function mountDesk(sheet, actions) {
   scrub.addEventListener("change", () => actions.seek(scrub.valueAsNumber));
 
   return {
+    captureNotice,
     show(visible) { host.hidden = !visible; },
     top() { return studio.hidden ? null : studio.getBoundingClientRect().top; },
     setOpen(isOpen) {
@@ -343,6 +432,8 @@ export function mountDesk(sheet, actions) {
     setClips(clips, video) {
       clipCount.textContent = clips.length || "";
       find('[data-act="export"]').disabled = !clips.length;
+      hasClips = clips.length > 0;
+      updateClearButton();
       clipList.replaceChildren();
       if (!clips.length) {
         clipList.append(element("p", "empty", "看到想重听的内容，按 N 保存，遇到疑问按 B。"));
@@ -356,6 +447,7 @@ export function mountDesk(sheet, actions) {
       return (value) => { if (dialog.open && content.isConnected) content.textContent = value; };
     },
     closeResult() { if (dialog.open) dialog.close(); },
+    isConfirming() { return dialog.open && dialog.classList.contains("confirm-dialog"); },
     message(text) {
       clearTimeout(toastTimer);
       toast.textContent = text;
@@ -373,6 +465,7 @@ export function mountPlayer(sheet, toggle) {
   shadow.innerHTML = `<button class="screen-switch" type="button" aria-pressed="false">双语字幕</button>
     <p class="screen-message" role="status" hidden></p>
     <div class="screen-text" aria-label="句标画面字幕" hidden><p class="screen-source" dir="auto"></p><p class="screen-translation"></p></div>`;
+  const captureNotice = mountCaptureNotice(shadow);
   const control = shadow.querySelector(".screen-switch");
   const message = shadow.querySelector(".screen-message");
   const caption = shadow.querySelector(".screen-text");
@@ -383,6 +476,7 @@ export function mountPlayer(sheet, toggle) {
   control.addEventListener("click", toggle);
 
   return {
+    captureNotice,
     setTheme(theme) { host.dataset.theme = theme; },
     attach(node) {
       if (parent === node) return;

@@ -119,3 +119,16 @@ export function listClips(video) {
 export function deleteClip(id) {
   return useStore("clips", "readwrite", (store) => { store.delete(id); });
 }
+
+export function clearClips(video) {
+  return useStore("clips", "readwrite", (store) => {
+    if (!video) {
+      store.clear();
+      return;
+    }
+    const keys = store.index("video").getAllKeys(video);
+    keys.onsuccess = () => {
+      for (const key of keys.result) store.delete(key);
+    };
+  });
+}

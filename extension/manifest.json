@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "句标 · CueMargin",
-  "version": "0.1.6",
+  "version": "0.1.8",
   "description": "在 YouTube 播放器显示跟随进度的双语字幕，并收藏需要回看的画面。",
   "minimum_chrome_version": "116",
   "permissions": ["storage"],
