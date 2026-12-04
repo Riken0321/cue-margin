@@ -3,7 +3,8 @@ cue-margin-desk[hidden] { display: none !important; }
 cue-margin-player {
   position: absolute !important;
   inset: 0 !important;
-  z-index: 56 !important;
+  /* YouTube's top controls span the player at z-index 58. */
+  z-index: 59 !important;
   display: block !important;
   pointer-events: none !important;
 }
