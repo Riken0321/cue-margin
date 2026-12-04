@@ -74,6 +74,9 @@ input:not(.theme-radio) {
   font: inherit;
 }
 :is(button, input, a):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+#ai-key[aria-invalid="true"] { border-color: var(--accent); }
+#ai-key-result { margin-top: 6px; font-size: 13px; font-weight: 650; color: var(--accent); }
+#ai-key-result:empty { margin: 0; }
 a { display: inline-block; margin-top: 6px; color: var(--accent); font-size: 13px; text-underline-offset: 3px; }
 .duration { display: flex; align-items: center; gap: 9px; color: var(--muted); }
 .duration input { width: 90px; }
