@@ -2,6 +2,7 @@ import { preferencesKey } from "../lib/service.js";
 import { readCaptionKeys } from "../lib/caption-keys.js";
 import { defaultTheme, mountThemePicker, normalizeTheme, themeKey } from "../lib/theme.js";
 import { validatedLead } from "../lib/timeline.js";
+import { verifyDeepSeekKey } from "../engine/providers.js";
 
 const form = document.querySelector("#preferences");
 const captionKeySettings = document.querySelector("#caption-key-settings");
@@ -9,6 +10,7 @@ const captionKeys = document.querySelector("#caption-keys");
 const captionKeyRow = document.querySelector("#caption-key-row");
 const addCaptionKey = document.querySelector("#add-caption-key");
 const translationKey = document.querySelector("#ai-key");
+const translationKeyResult = document.querySelector("#ai-key-result");
 const lead = document.querySelector("#lead");
 const result = document.querySelector("#result");
 const submit = form.querySelector('button[type="submit"]');
@@ -105,29 +107,57 @@ void load().catch(() => {
   themePicker.disabled = false;
 });
 
+translationKey.addEventListener("input", () => {
+  translationKey.removeAttribute("aria-invalid");
+  translationKeyResult.textContent = "";
+  result.textContent = "";
+});
+
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
+  if (submit.disabled) return;
+  const key = translationKey.value.trim();
   submit.disabled = true;
   captionKeySettings.disabled = true;
-  result.textContent = "";
+  translationKey.readOnly = true;
+  lead.readOnly = true;
+  translationKey.removeAttribute("aria-invalid");
+  translationKeyResult.textContent = "";
+  result.textContent = key ? "正在核验 DeepSeek API Key…" : "";
+  let verification;
   try {
+    if (key) verification = await verifyDeepSeekKey(key);
     const existingIds = new Map(savedCaptionKeys.map(({ id, value }) => [value, id]));
     const values = [...captionKeys.querySelectorAll("input")].map(({ value }) => value.trim()).filter(Boolean);
     const keys = [...new Set(values)].map((value) => ({ id: existingIds.get(value) || crypto.randomUUID(), value }));
     await chrome.storage.local.set({
       [preferencesKey]: {
         captionKeys: keys,
-        translationKey: translationKey.value.trim(),
+        translationKey: key,
         leadSeconds: validatedLead(lead.valueAsNumber)
       }
     });
     savedCaptionKeys = keys;
     renderKeyRows();
-    result.textContent = "已保存。回到 YouTube 即可使用。";
-  } catch {
-    result.textContent = "设置未保存，请重试。";
+    result.textContent = "已保存。";
+    if (verification) {
+      result.textContent += verification.hasBalance
+        ? "DeepSeek API Key 已通过核验。"
+        : "DeepSeek API Key 已通过核验，账户余额不足。";
+    }
+  } catch (error) {
+    if (key && !verification) {
+      if (error.code === "deepseek-invalid-key") translationKey.setAttribute("aria-invalid", "true");
+      translationKeyResult.textContent = error.message;
+      result.textContent = "设置未保存。";
+      translationKey.focus();
+    } else {
+      result.textContent = "设置未保存，请重试。";
+    }
   } finally {
     submit.disabled = false;
     captionKeySettings.disabled = false;
+    translationKey.readOnly = false;
+    lead.readOnly = false;
   }
 });

@@ -1,7 +1,8 @@
 import { buildTrack, defaultCaptionLanguage, watchLink } from "../lib/timeline.js";
 
 const CAPTIONS_URL = "https://api.supadata.ai/v1/transcript";
-const CHAT_URL = "https://api.deepseek.com/chat/completions";
+const DEEPSEEK_URL = "https://api.deepseek.com";
+const CHAT_URL = DEEPSEEK_URL + "/chat/completions";
 
 async function remote(url, init, name, timeout = 22000) {
   try {
@@ -58,6 +59,29 @@ export async function captions(key, video, existingJob, language = defaultCaptio
   const track = buildTrack(data?.result ?? data);
   if (!track.cues.length) throw new Error("没有收到带时间戳的原字幕。");
   return track;
+}
+
+export async function verifyDeepSeekKey(key) {
+  if (!/^[\x21-\x7E]+$/u.test(key)) {
+    throw Object.assign(new Error("Key 含有空格或无效字符，请重新复制。"), { code: "deepseek-invalid-key" });
+  }
+  const response = await remote(DEEPSEEK_URL + "/user/balance", {
+    headers: { authorization: "Bearer " + key },
+    cache: "no-store"
+  }, "DeepSeek", 8000);
+  if (response.status === 401) {
+    throw Object.assign(new Error("DeepSeek 未接受这个 Key。请从 DeepSeek 开放平台重新复制。"), {
+      code: "deepseek-invalid-key"
+    });
+  }
+  if (response.status === 403) throw new Error("DeepSeek 拒绝了核验请求，请检查账户权限。");
+  if (response.status === 429) throw new Error("DeepSeek 暂时限速，请稍后重试。");
+  if (!response.ok) throw new Error("暂时无法核验 DeepSeek API Key，请稍后重试。");
+  const balance = await response.json().catch(() => null);
+  if (typeof balance?.is_available !== "boolean") {
+    throw new Error("DeepSeek 返回的余额信息无法读取，请稍后重试。");
+  }
+  return { hasBalance: balance.is_available };
 }
 
 async function ask(key, instructions, content, asJson = false) {

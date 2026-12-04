@@ -41,7 +41,8 @@
         <div><h2>翻译与复习</h2><p>DeepSeek 翻译字幕，也能按需解释句子或识别笔记画面中的词汇。</p></div>
         <div>
           <label for="ai-key">DeepSeek API Key</label>
-          <input id="ai-key" type="password" autocomplete="off" spellcheck="false">
+          <input id="ai-key" type="password" autocomplete="off" spellcheck="false" aria-describedby="ai-key-result">
+          <p id="ai-key-result" role="status"></p>
           <a href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener noreferrer">获取密钥 ↗</a>
         </div>
       </section>
