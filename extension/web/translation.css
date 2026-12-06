@@ -1,0 +1,10 @@
+span[data-cue-margin-web-translation] {
+  display: block;
+  margin-block: .38em 0;
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  unicode-bidi: isolate;
+}
