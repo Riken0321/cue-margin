@@ -5,6 +5,7 @@ import { captionLanguage, clock, cueBefore, defaultCaptionLanguage, isVideoId, p
 import { captionRequestStateKey, requestCaptionTrack } from "./caption-requests.js";
 import * as store from "./store.js";
 import * as provider from "./providers.js";
+import { createWebActions } from "../web/background.js";
 
 const playbackRequests = new Map();
 let captionQueue = Promise.resolve();
@@ -25,6 +26,12 @@ function requireKey(config, field, label) {
   if (!key) throw new Error("请先在句标设置中填写 " + label + " API Key。");
   return key;
 }
+
+const web = createWebActions({
+  readTheme: async () => (await preferences()).theme,
+  translationKey: async () => requireKey(await preferences(), "translationKey", "DeepSeek"),
+  translate: provider.translatePage
+});
 
 async function getTrack(video, language) {
   const requestKey = video + "/" + language;
@@ -171,6 +178,7 @@ async function review(video, language, message) {
 }
 
 async function act(message, sender) {
+  if (message.action.startsWith("web.")) return web.act(message, sender);
   if (sender.id !== chrome.runtime.id || !watchId(sender.url)) throw new Error("这条操作需要从 YouTube 播放页发起。");
   if (message.action === "preferences.open") {
     await chrome.runtime.openOptionsPage();
@@ -238,7 +246,9 @@ async function refreshThemeTabs() {
 }
 
 chrome.storage.local.onChanged.addListener((changes) => {
-  if (changes[themeKey]) void refreshThemeTabs().catch(() => {});
+  if (!changes[themeKey]) return;
+  void refreshThemeTabs().catch(() => {});
+  void web.updateTheme(normalizeTheme(changes[themeKey].newValue)).catch(() => {});
 });
 chrome.tabs.onRemoved.addListener((tabId) => {
   void chrome.storage.session.remove(themeTabPrefix + tabId).catch(() => {});
@@ -260,4 +270,19 @@ chrome.runtime.onInstalled.addListener(({ reason }) => {
   if (reason === "install") void chrome.runtime.openOptionsPage();
 });
 
-chrome.action.onClicked.addListener(() => { void chrome.runtime.openOptionsPage(); });
+function isYouTubeTab(tab) {
+  return tab?.url?.startsWith("https://www.youtube.com/");
+}
+
+chrome.action.onClicked.addListener((tab) => {
+  if (isYouTubeTab(tab)) {
+    void chrome.runtime.openOptionsPage();
+    return;
+  }
+  void web.open(tab).catch((error) => console.warn("句标网页工作台无法打开。", error));
+});
+
+chrome.commands.onCommand.addListener((command, tab) => {
+  if (command !== "translate-web" || isYouTubeTab(tab)) return;
+  void web.open(tab, { shortcut: true }).catch((error) => console.warn("句标快捷键无法打开工作台。", error));
+});

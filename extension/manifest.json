@@ -2,14 +2,20 @@
   "manifest_version": 3,
   "name": "句标 · CueMargin",
   "version": "0.1.8",
-  "description": "在 YouTube 播放器显示跟随进度的双语字幕，并收藏需要回看的画面。",
+  "description": "在 YouTube 学习双语字幕、收藏画面，也能在普通网页逐段对照原文和译文。",
   "minimum_chrome_version": "116",
-  "permissions": ["storage"],
+  "permissions": ["storage", "activeTab", "scripting"],
   "host_permissions": ["https://api.supadata.ai/*", "https://api.deepseek.com/*"],
   "background": { "service_worker": "engine/worker.js", "type": "module" },
   "action": {
-    "default_title": "句标设置",
+    "default_title": "句标",
     "default_icon": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" }
+  },
+  "commands": {
+    "translate-web": {
+      "suggested_key": { "default": "Alt+Y" },
+      "description": "翻译选区或确认翻译网页正文"
+    }
   },
   "icons": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" },
   "options_ui": { "page": "preferences/index.html", "open_in_tab": true },
