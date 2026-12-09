@@ -1,8 +1,9 @@
 (() => {
   if (globalThis.cueMarginWebBlocks) return;
 
+  const ownContent = "cue-margin-web,[data-cue-margin-web-translation]";
   const skipped = [
-    "cue-margin-web", "[data-cue-margin-web-translation]", "nav", "aside", "header", "footer",
+    ownContent, "nav", "aside", "header", "footer",
     "h1", "h2", "h3", "h4", "h5", "h6", "pre", "code", "kbd", "samp",
     "script", "style", "noscript", "template", "iframe", "canvas", "svg", "math",
     "form", "label", "input", "textarea", "select", "button", "dialog", "[contenteditable]:not([contenteditable='false'])",
@@ -15,16 +16,36 @@
   const word = /[\p{L}\p{N}]/u;
 
   function visible(element, style = getComputedStyle(element)) {
-    return !element.matches(skipped) && style.display !== "none" &&
+    return style.display !== "none" &&
       style.visibility !== "hidden" && style.visibility !== "collapse" &&
       style.contentVisibility !== "hidden" && style.opacity !== "0";
   }
 
+  function closedDetails(element) {
+    return element?.tagName === "DETAILS" && !element.open;
+  }
+
+  function readableRoot(root) {
+    if (root.isContentEditable || root.closest(skipped)) return false;
+    for (let element = root; element; element = element.parentElement) {
+      if (!visible(element)) return false;
+      const parent = element.parentElement;
+      if (closedDetails(parent) && element !== parent.querySelector(":scope > summary")) return false;
+    }
+    return true;
+  }
+
   function read(root, selection) {
+    if (!readableRoot(root)) return [];
     const blocks = [];
 
     function visit(owner) {
       if (selection && !selection.intersectsNode(owner)) return;
+      if (closedDetails(owner)) {
+        const summary = owner.querySelector(":scope > summary");
+        if (summary && !summary.matches(skipped) && visible(summary)) visit(summary);
+        return;
+      }
       let parts = [];
       let texts = [];
       let anchor;
@@ -42,6 +63,12 @@
       }
 
       function appendText(node, at) {
+        // Keep the end of the source block separate from the text sent for translation.
+        if (node.data.trim()) {
+          if (breaks === 1 && parts.length) parts.push(" ");
+          breaks = 0;
+          anchor = at;
+        }
         if (selection && !selection.intersectsNode(node)) return;
         const from = selection?.startContainer === node ? selection.startOffset : 0;
         const to = selection?.endContainer === node ? selection.endOffset : node.length;
@@ -50,16 +77,13 @@
           if (parts.length && text) parts.push(" ");
           return;
         }
-        if (breaks === 1) parts.push(" ");
-        breaks = 0;
         parts.push(text);
         texts.push(node);
-        anchor = at;
       }
 
       function inline(node, at) {
         if (node.nodeType === Node.TEXT_NODE) appendText(node, at);
-        else if (node instanceof HTMLElement && visible(node)) {
+        else if (node instanceof HTMLElement && !node.matches(skipped) && visible(node)) {
           for (const child of node.childNodes) inline(child, at);
         }
       }
@@ -69,19 +93,25 @@
           appendText(child, child);
           continue;
         }
-        if (!(child instanceof HTMLElement)) continue;
+        if (!(child instanceof Element) || child.matches(ownContent)) continue;
         const style = getComputedStyle(child);
         if (!visible(child, style)) continue;
+        const inlineLayout = style.display.startsWith("inline");
+        if (child.matches(skipped)) {
+          if (inlineLayout && anchor && !breaks) anchor = child;
+          continue;
+        }
         if (child.tagName === "BR") {
           breaks += 1;
           if (breaks === 2) flush();
           continue;
         }
-        if (child.matches(paragraphs) || !style.display.startsWith("inline") || child.querySelector(blockChildren)) {
+        if (child.matches(paragraphs) || !inlineLayout || child.querySelector(blockChildren)) {
           flush();
           if (!child.matches("a")) visit(child);
         } else {
           for (const node of child.childNodes) inline(node, child);
+          if (anchor && !breaks) anchor = child;
         }
       }
       flush();
@@ -96,10 +126,10 @@
     if (!body) return { root: null, blocks: [] };
     if (selection) return { root: body, blocks: read(body, selection) };
     const main = [...document.querySelectorAll("main,[role='main']")]
-      .find((element) => !element.closest(skipped) && visible(element));
+      .find(readableRoot);
     const scope = main ?? body;
     const articles = [...scope.querySelectorAll("article")]
-      .filter((element) => !element.parentElement.closest("article") && !element.closest(skipped) && visible(element));
+      .filter((element) => !element.parentElement.closest("article") && readableRoot(element));
     const choices = new Set([articles.length === 1 ? articles[0] : scope, scope, body]);
     for (const root of choices) {
       const blocks = read(root);
