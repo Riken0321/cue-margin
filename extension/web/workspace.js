@@ -255,7 +255,7 @@
     reconcile(state, blocks);
     observer.observe(document.documentElement, {
       childList: true, subtree: true, characterData: true, attributes: true,
-      attributeFilter: ["class", "style", "hidden", "inert", "aria-hidden", "contenteditable", "translate"]
+      attributeFilter: ["class", "style", "hidden", "inert", "aria-hidden", "contenteditable", "translate", "open"]
     });
     setStatus("正在准备翻译…");
     try {
@@ -324,7 +324,10 @@
   const observer = new MutationObserver((changes) => {
     if (!current || !isCurrent(current)) return;
     const pageChange = changes.some((change) => {
-      if (!current.root.contains(change.target) || translations.has(change.target)) return false;
+      const target = change.target;
+      const affectsRoot = current.root.contains(target) ||
+        (change.type === "attributes" && target.contains(current.root));
+      if (!affectsRoot || translations.has(target)) return false;
       const nodes = [...change.addedNodes, ...change.removedNodes];
       return !nodes.length || nodes.some((node) => node !== host && !translations.has(node));
     });
